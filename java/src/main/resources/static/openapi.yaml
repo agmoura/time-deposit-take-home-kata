@@ -1,0 +1,206 @@
+openapi: 3.1.0
+info:
+  title: Time Deposit API
+  version: 1.0.0
+  description: >-
+    Exactly two routes: list time deposits, and accrue interest on the deposits
+    that are due (POST /interest-accruals). See SPEC.md for the accrual model.
+paths:
+  /api/v1/time-deposits:
+    get:
+      tags: [TimeDeposits]
+      operationId: listTimeDeposits
+      summary: List a slice of time deposits
+      description: >-
+        Zero-based slice; size + 1 rows are fetched to compute hasNext, and no
+        total count is returned. days is derived from opened_on and the current
+        business date. Each deposit carries only its latest withdrawals.
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index; page * size must not exceed 10000.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: One allow-listed field and direction; id is appended as tie-breaker.
+          schema:
+            type: string
+            enum: ['id,asc', 'id,desc', 'days,asc', 'days,desc']
+            default: 'id,asc'
+        - name: planType
+          in: query
+          schema:
+            $ref: '#/components/schemas/PlanType'
+        - name: minDays
+          in: query
+          description: Keeps deposits whose derived age is at least this many days.
+          schema:
+            type: integer
+            minimum: 0
+        - name: withdrawalLimit
+          in: query
+          description: Latest withdrawals per deposit (date desc, id desc); 0 omits them.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 50
+            default: 50
+      responses:
+        '200':
+          description: One slice of deposits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositSlice'
+              example:
+                content:
+                  - id: 42
+                    planType: premium
+                    balance: 1050.00
+                    days: 60
+                    withdrawals:
+                      - id: 7
+                        amount: 25.00
+                        date: '2026-11-15'
+                page: 0
+                size: 20
+                hasNext: true
+                hasPrevious: false
+        '400':
+          description: Parameter outside the allowed values or bounds.
+  /api/v1/time-deposits/interest-accruals:
+    post:
+      tags: [TimeDeposits]
+      operationId: accrueDueInterest
+      summary: Accrue interest on the next batch of due deposits
+      description: >-
+        Updates the balances of all time deposits, one batch per call: repeat
+        while hasMore is true. POST because each call processes different
+        deposits (a command, not a state replacement); 200 rather than 201
+        because no route exposes the created accruals.
+        Locks up to batch-size deposits whose next_accrual_on is on or before
+        asOf (FOR UPDATE SKIP LOCKED), applies the monthly increments through
+        InterestCalculator (the rule behind the legacy TimeDepositCalculator), and advances each deposit's schedule in the same
+        transaction. Every cycle due on or before asOf is applied (monthly
+        compounding), so a deposit months behind catches up in one call. Call repeatedly while hasMore is true; concurrent calls
+        take disjoint deposits. Once nothing is due on or before asOf, the call
+        is a no-op.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccrualRequest'
+            example:
+              asOf: '2026-12-01'
+              limit: 1000
+      responses:
+        '200':
+          description: Result of this call's batch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccrualResult'
+              example:
+                asOf: '2026-12-01'
+                processed: 1000
+                updated: 870
+                hasMore: true
+        '400':
+          description: asOf is malformed or after the current business date.
+components:
+  schemas:
+    PlanType:
+      type: string
+      enum: [basic, student, premium]
+    Withdrawal:
+      type: object
+      required: [id, amount, date]
+      properties:
+        id:
+          type: integer
+          format: int64
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+    TimeDeposit:
+      type: object
+      required: [id, planType, balance, days, withdrawals]
+      properties:
+        id:
+          type: integer
+          format: int64
+        planType:
+          $ref: '#/components/schemas/PlanType'
+        balance:
+          type: number
+        days:
+          type: integer
+          minimum: 0
+          description: Days from opened_on to the current business date.
+        withdrawals:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Withdrawal'
+    DepositSlice:
+      type: object
+      required: [content, page, size, hasNext, hasPrevious]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeDeposit'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        hasNext:
+          type: boolean
+        hasPrevious:
+          type: boolean
+    AccrualRequest:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+          description: Inclusive cut-off; defaults to the current business date; must not be in the future.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          description: Maximum deposits in this batch; defaults to the configured batch size (1000). Lower it under database pressure, raise it when there is headroom.
+    AccrualResult:
+      type: object
+      required: [asOf, processed, updated, hasMore]
+      properties:
+        asOf:
+          type: string
+          format: date
+        processed:
+          type: integer
+          minimum: 0
+          description: Due deposits locked and evaluated by this call.
+        updated:
+          type: integer
+          minimum: 0
+          description: Deposits whose balance changed.
+        hasMore:
+          type: boolean
+          description: True while deposits are still due on or before asOf (some may be locked by concurrent calls). With processed = 0, back off before retrying.
