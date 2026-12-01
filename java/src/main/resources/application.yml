@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: time-deposit
+  # Connection settings come from the environment (SPRING_DATASOURCE_URL, ...) or, locally,
+  # from Testcontainers via `mvn spring-boot:test-run`.
+
+time-deposit:
+  # Assumption: business dates use one configured zone.
+  business-zone: UTC
+  accrual:
+    batch-size: 1000
+
+springdoc:
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    # Swagger UI shows the hand-written contract (src/main/resources/static/openapi.yaml), not a code-derived one.
+    url: /openapi.yaml

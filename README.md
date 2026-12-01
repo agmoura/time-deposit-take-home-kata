@@ -39,7 +39,7 @@ A junior developer implemented domain logic for a time deposit system but did no
     - No interest is applied for the first 30 days for any existing plans.
 
 4. **Refactoring Constraints**:
-    - Do not introduce breaking changes to the shared `TimeDeposit` class or modify the `updateBalance` method signature.
+    - Preserve the `TimeDeposit` constructor/accessor behavior and the `updateBalance` method signature and behavior. Moving these classes into their appropriate packages is allowed; update in-repository imports and tests.
     - Ensure the design is extensible to accommodate future complexities in interest calculations.
 
 5. **Code Quality**:
@@ -68,9 +68,63 @@ A junior developer implemented domain logic for a time deposit system but did no
 - Leverage AI-assisted development tools for code generation, testing, and refactoring.
 
 ### Submission Instructions
+
 - Provide clear instructions on how to trigger the endpoints using the Swagger contract.
 - Email the link to your public GitHub repository.
 - Include `ASSUMPTIONS.md`: some details are left out on purpose. For each one you noticed, write a line or two: what was unclear, what you assumed, and why.
 - Include `AI_USAGE.md`: what tools and setup you used and why (including custom rules or agent configuration); the brief you gave your agent, pasted as written; 3 to 5 key prompts; at least two agent corrections, how you caught each, and what you changed so it doesn't recur; and how you proved `updateBalance` behaves the same.
 - Optional: in `AI_USAGE.md`, you may add an approximate cost of this take-home (subscription or API spend, tokens if known), and the model or combination of models you'd recommend for this kind of task and why. This is optional. Leaving it out won't count against you.
 - Include tests that show your refactor did not change the existing calculator's results. Assert literal expected values; do not re-implement the calculation in the test code.
+
+## Java implementation
+
+Design: [SPEC](java/docs/SPEC.md) · contract: [OpenAPI](java/src/main/resources/static/openapi.yaml) · scale notes: [SCALABILITY](java/docs/SCALABILITY.md).
+
+### Build and run
+
+Requires Java 17+ and Docker (Testcontainers starts PostgreSQL).
+
+```bash
+mvn -f java/pom.xml verify
+```
+
+```bash
+mvn -f java/pom.xml spring-boot:test-run
+```
+
+`test-run` starts the API on port 8080 with a PostgreSQL container and demo deposits. Against your own database, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` and use `mvn spring-boot:run`.
+
+### Triggering the endpoints (Swagger)
+
+Open `http://localhost:8080/swagger-ui.html`, pick an operation, then **Try it out** → **Execute**. Swagger UI renders the same `src/main/resources/static/openapi.yaml` the controller interfaces are generated from.
+
+```bash
+curl 'http://localhost:8080/api/v1/time-deposits?page=0&size=20&sort=id,asc&withdrawalLimit=5'
+```
+
+```bash
+curl -X POST http://localhost:8080/api/v1/time-deposits/interest-accruals -H 'Content-Type: application/json' -d '{"asOf":"2026-12-01","limit":1000}'
+```
+
+### GET `/api/v1/time-deposits`
+
+- `page` (default `0`, `page * size <= 10000`), `size` (default `20`, max `100`).
+- `sort`: `id` or `days`, `asc`/`desc`; `id` tie-breaker. No `balance` sort.
+- Filters: `planType`, `minDays`. `withdrawalLimit` `0..50` (default `50`), latest first.
+- `days` derived from `opened_on` and today; response has `hasNext`/`hasPrevious`, no total count.
+
+### POST `/api/v1/time-deposits/interest-accruals`
+
+Updates the balances of all time deposits, one batch per call (repeat while `hasMore`). POST, not PUT: each call processes different deposits, so it is a command rather than a state replacement.
+
+- Each deposit has its own `next_accrual_on` (monthly anniversary of `opened_on`).
+- One call locks up to `limit` deposits (optional, 1–5000, default 1000) due on or before `asOf` (`FOR UPDATE SKIP LOCKED`), applies every due monthly cycle via the `TimeDepositCalculator` rules, and advances their schedule in the same transaction.
+- Returns `{asOf, processed, updated, hasMore}`. Loop while `hasMore` (if `processed` is 0, back off: other callers hold the rows); concurrent calls are safe; nothing due → no-op. Every missed cycle is applied in one call (monthly compounding).
+- `asOf` defaults to today; a future date returns `400`.
+
+Trade-offs left out of this exercise are listed in [SPEC §10](java/docs/SPEC.md#10-trade-offs-not-implemented).
+
+## Submission documents
+
+- [ASSUMPTIONS.md](ASSUMPTIONS.md): what was unclear, what I assumed, and why.
+- [AI_USAGE.md](AI_USAGE.md): tools and rules, the brief, key prompts, agent corrections, and how `updateBalance` was proven unchanged.
