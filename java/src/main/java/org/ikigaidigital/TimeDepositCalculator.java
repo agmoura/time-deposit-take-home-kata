@@ -1,30 +1,36 @@
 package org.ikigaidigital;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
+import org.ikigaidigital.timedeposit.domain.InterestCalculator;
+import org.ikigaidigital.timedeposit.domain.PlanType;
 
+/**
+ * Legacy entry point, kept source- and binary-compatible. It is now an adapter over
+ * {@link InterestCalculator}: it maps the legacy {@code String} plan to {@link PlanType} and the
+ * mutable {@link TimeDeposit} to the shared rule, so legacy and new callers get the same results.
+ *
+ * @deprecated New code uses {@link InterestCalculator} through
+ *             {@link org.ikigaidigital.timedeposit.domain.Deposit}. Kept until a future breaking release.
+ */
+@Deprecated
 public class TimeDepositCalculator {
+
+    private final InterestCalculator interestCalculator;
+
+    public TimeDepositCalculator() {
+        this(InterestCalculator.withDefaultPolicies());
+    }
+
+    public TimeDepositCalculator(InterestCalculator interestCalculator) {
+        this.interestCalculator = interestCalculator;
+    }
+
+    /** Applies one monthly increment to each deposit, in place. Signature and results unchanged. */
     public void updateBalance(List<TimeDeposit> xs) {
-        for (int i = 0; i < xs.size(); i++) {
-            double interest = 0;
-
-            if (xs.get(i).getDays() > 30) {
-                if (xs.get(i).getPlanType().equals("student")) {
-                    if (xs.get(i).getDays() < 366) {
-                        interest += xs.get(i).getBalance() * 0.03 / 12;
-                    }
-                } else if (xs.get(i).getPlanType().equals("premium")) {
-                    if (xs.get(i).getDays() > 45) {
-                        interest += xs.get(i).getBalance() * 0.05 / 12;
-                    }
-                } else if (xs.get(i).getPlanType().equals("basic")) {
-                    interest += xs.get(i).getBalance() * 0.01 / 12;
-                }
-            }
-
-            double a2d = xs.get(i).getBalance() + (new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)).doubleValue();
-            xs.get(i).setBalance(a2d);
+        for (TimeDeposit deposit : xs) {
+            // Unknown plan codes map to empty and earn nothing, as before.
+            double next = interestCalculator.nextBalance(PlanType.fromCode(deposit.getPlanType()), deposit.getBalance(), deposit.getDays());
+            deposit.setBalance(next);
         }
     }
 }

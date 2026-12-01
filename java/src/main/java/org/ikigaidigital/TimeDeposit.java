@@ -1,5 +1,12 @@
 package org.ikigaidigital;
 
+/**
+ * Legacy shared model, kept unchanged for existing callers.
+ *
+ * @deprecated The API uses {@link Deposit}, which owns the accrual schedule and a {@code long} id.
+ *             Kept source- and binary-compatible; scheduled for removal in a future breaking release.
+ */
+@Deprecated
 public class TimeDeposit {
     private int id;
     private String planType;
