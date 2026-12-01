@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive Archify diagrams and API documentation for the Java time-deposit kata.">
+  <title>Time Deposit Architecture</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #1d2939;
+      background: #f7f9fc;
+      --surface: #ffffff;
+      --surface-raised: #f2f6fa;
+      --border: #d7e0ea;
+      --muted: #66758a;
+      --cyan: #087f8c;
+      --violet: #7552c8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 18% 0%, rgb(8 127 140 / 9%), transparent 36rem),
+        radial-gradient(ellipse at 90% 12%, rgb(117 82 200 / 7%), transparent 34rem),
+        radial-gradient(#dce4ed 0.7px, transparent 0.7px) 0 0 / 24px 24px,
+        #f7f9fc;
+      line-height: 1.55;
+    }
+
+    a { color: var(--cyan); text-underline-offset: .2em; }
+    a:hover { color: #075d66; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+    .page { width: min(1480px, calc(100% - 40px)); margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 72px;
+      border-bottom: 1px solid rgb(71 85 105 / 18%);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: #1d2939;
+      font-size: .88rem;
+      font-weight: 720;
+      letter-spacing: .12em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      width: 12px;
+      height: 12px;
+      border: 3px solid #d5eeeb;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 14px rgb(8 127 140 / 20%);
+    }
+
+    .top-links { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .pill-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 6px 13px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgb(255 255 255 / 88%);
+      color: #344256;
+      font-size: .82rem;
+      font-weight: 620;
+      text-decoration: none;
+    }
+
+    .pill-link:hover { border-color: #7aaeb2; color: #172033; }
+
+    .hero {
+      max-width: 850px;
+      padding: clamp(42px, 7vw, 82px) 0 40px;
+    }
+
+    .eyebrow {
+      color: var(--cyan);
+      font: 600 .72rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 14px 0 14px;
+      color: #172033;
+      font-size: clamp(2.4rem, 6vw, 4.7rem);
+      letter-spacing: -.055em;
+      line-height: 1.03;
+    }
+
+    h1 span { color: var(--cyan); }
+    .hero p { max-width: 68ch; margin: 0; color: #59687c; font-size: clamp(1rem, 1.7vw, 1.17rem); }
+
+    .resource-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 58px;
+    }
+
+    .resource {
+      min-height: 112px;
+      padding: 17px 19px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgb(255 255 255 / 98%), rgb(244 248 252 / 98%));
+      text-decoration: none;
+      transition: border-color 140ms ease, transform 140ms ease;
+    }
+
+    .resource:hover { transform: translateY(-2px); border-color: #83b1b5; }
+    .resource span { display: block; color: #233247; font-weight: 680; }
+    .resource small { display: block; margin-top: 5px; color: var(--muted); font-size: .82rem; }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 17px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      color: #233247;
+      font-size: clamp(1.35rem, 3vw, 1.8rem);
+      letter-spacing: -.025em;
+    }
+
+    .section-heading p { margin: 0; color: var(--muted); font-size: .86rem; }
+
+    .diagram-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .diagram-nav {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgb(255 255 255 / 94%);
+    }
+
+    .diagram-tab {
+      width: 100%;
+      padding: 12px 13px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: #344256;
+      cursor: pointer;
+      text-align: left;
+      transition: background 130ms ease, border-color 130ms ease;
+    }
+
+    .diagram-tab:hover { background: rgb(8 127 140 / 6%); }
+    .diagram-tab[aria-pressed="true"] {
+      border-color: rgb(8 127 140 / 28%);
+      background: linear-gradient(100deg, rgb(8 127 140 / 9%), rgb(117 82 200 / 5%));
+      box-shadow: inset 2px 0 var(--cyan);
+    }
+
+    .tab-title { display: block; font-size: .91rem; font-weight: 670; }
+    .tab-detail { display: block; margin-top: 3px; color: #6b7a8f; font-size: .76rem; }
+
+    .viewer {
+      overflow: hidden;
+      border: 1px solid #d7e0ea;
+      border-radius: 14px;
+      background: #f1f5f9;
+      box-shadow: 0 22px 70px rgb(36 52 71 / 12%);
+    }
+
+    .viewer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 54px;
+      padding: 9px 14px;
+      border-bottom: 1px solid #d7e0ea;
+      background: #f7f9fc;
+    }
+
+    .viewer-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: #344256;
+      font-size: .87rem;
+      font-weight: 670;
+    }
+
+    .viewer-title::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--violet);
+      content: "";
+    }
+
+    .viewer-actions { display: flex; flex-wrap: wrap; gap: 16px; font-size: .79rem; }
+    .viewer-actions a { color: #58687d; text-decoration: none; }
+    .viewer-actions a:hover { color: var(--cyan); }
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: clamp(740px, 88vh, 920px);
+      border: 0;
+      background: #f1f5f9;
+    }
+
+    .viewer-note {
+      margin: 0;
+      padding: 10px 14px;
+      border-top: 1px solid #d7e0ea;
+      color: #66758a;
+      font-size: .76rem;
+    }
+
+    noscript .fallback {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 52px;
+      padding: 18px 0 26px;
+      border-top: 1px solid rgb(71 85 105 / 18%);
+      color: #68778b;
+      font-size: .78rem;
+    }
+
+    @media (max-width: 920px) {
+      .diagram-layout { grid-template-columns: 1fr; }
+      .diagram-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .resource-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .page { width: min(100% - 24px, 1480px); }
+      .topbar { align-items: flex-start; flex-direction: column; justify-content: center; gap: 12px; padding: 14px 0; }
+      .diagram-nav { grid-template-columns: 1fr; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      iframe { height: 72vh; min-height: 540px; }
+      footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Archify <span aria-hidden="true">/</span> Time Deposit</span>
+      </a>
+      <nav class="top-links" aria-label="Project documentation">
+        <a class="pill-link" href="../SPEC.md">Specification</a>
+        <a class="pill-link" href="../../src/main/resources/static/openapi.yaml">OpenAPI 3.1</a>
+        <a class="pill-link" href="../SCALABILITY.md">Scalability</a>
+        <a class="pill-link" href="../../../README.md">Project README</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="eyebrow">Java 17 · Spring Boot · Spring JDBC · Current implementation</div>
+        <h1 id="page-title">Time Deposit <span>Architecture</span></h1>
+        <p>Explore the API contract, request flows, and application models as implemented in the Java project. Each diagram is linked to its Archify source and current code evidence.</p>
+      </section>
+
+      <section class="resource-grid" aria-label="Design documents">
+        <a class="resource" href="../SPEC.md">
+          <span>Implementation specification <span aria-hidden="true">↗</span></span>
+          <small>Requirements, implemented architecture, trade-offs, and verification plan</small>
+        </a>
+        <a class="resource" href="../../src/main/resources/static/openapi.yaml">
+          <span>OpenAPI contract <span aria-hidden="true">↗</span></span>
+          <small>Implemented deposit listing and due-interest accrual routes</small>
+        </a>
+        <a class="resource" href="../SCALABILITY.md">
+          <span>Scalability notes <span aria-hidden="true">↗</span></span>
+          <small>Illustrative workload estimates, replicas, batch processing, and partitioning trade-offs</small>
+        </a>
+        <a class="resource" href="../../../README.md">
+          <span>Repository README <span aria-hidden="true">↗</span></span>
+          <small>Kata context and candidate implementation notes</small>
+        </a>
+      </section>
+
+      <section aria-labelledby="diagrams-title">
+        <div class="section-heading">
+          <h2 id="diagrams-title">Interactive diagrams</h2>
+          <p>Choose a view. The Archify viewer is embedded below.</p>
+        </div>
+
+        <div class="diagram-layout">
+          <nav class="diagram-nav" aria-label="Choose a diagram">
+            <button class="diagram-tab" type="button" aria-pressed="true"
+              data-src="./c4-container.html" data-title="Current implementation" data-source="./c4-container.archify.json">
+              <span class="tab-title">Current implementation</span>
+              <span class="tab-detail">API application and PostgreSQL</span>
+            </button>
+            <button class="diagram-tab" type="button" aria-pressed="false"
+              data-src="./get-deposits.html" data-title="Deposit listing" data-source="./get-deposits.sequence.json">
+              <span class="tab-title">Deposit listing</span>
+              <span class="tab-detail">Validated query, page, and withdrawal projection</span>
+            </button>
+            <button class="diagram-tab" type="button" aria-pressed="false"
+              data-src="./update-balances.html" data-title="Due interest accrual" data-source="./update-balances.sequence.json">
+              <span class="tab-title">Due interest accrual</span>
+              <span class="tab-detail">Deposit catches up all due cycles in one transaction</span>
+            </button>
+            <button class="diagram-tab" type="button" aria-pressed="false"
+              data-src="./application-classes.html" data-title="Application and domain - Hexagonal architecture" data-source="./application-classes.architecture.json">
+              <span class="tab-title">Application and domain - Hexagonal</span>
+              <span class="tab-detail">Inbound adapter, Deposit entity, use cases, and outbound port</span>
+            </button>
+            <button class="diagram-tab" type="button" aria-pressed="false"
+              data-src="./persistence-classes.html" data-title="Repository and application records" data-source="./persistence-classes.class.json">
+              <span class="tab-title">Repository and records</span>
+              <span class="tab-detail">JDBC adapter, read models, and Deposit entity</span>
+            </button>
+          </nav>
+
+          <div class="viewer">
+            <div class="viewer-bar">
+              <div id="viewer-title" class="viewer-title">Current implementation</div>
+              <div class="viewer-actions">
+                <a id="open-diagram" href="./c4-container.html" target="_blank" rel="noopener">Open standalone</a>
+                <a id="diagram-source" href="./c4-container.archify.json">Archify source</a>
+              </div>
+            </div>
+            <iframe id="diagram-frame" src="./c4-container.html" title="Current implementation" loading="eager"></iframe>
+            <p id="diagram-status" class="viewer-note" aria-live="polite">Interactive Archify viewer. Use its controls to explore or export the diagram.</p>
+          </div>
+        </div>
+
+        <noscript>
+          <div class="fallback">
+            <a href="./c4-container.html">Current implementation</a>
+            <a href="./get-deposits.html">Deposit listing</a>
+            <a href="./update-balances.html">Due interest accrual</a>
+            <a href="./application-classes.html">Application and domain</a>
+            <a href="./persistence-classes.html">Repository and records</a>
+          </div>
+        </noscript>
+      </section>
+    </main>
+
+    <footer>
+      <span>Standalone Archify HTML viewers · editable JSON candidates are linked above</span>
+      <span>Documentation reflects the current Java implementation</span>
+    </footer>
+  </div>
+
+  <script>
+    const tabs = [...document.querySelectorAll(".diagram-tab")];
+    const frame = document.getElementById("diagram-frame");
+    const viewerTitle = document.getElementById("viewer-title");
+    const openDiagram = document.getElementById("open-diagram");
+    const diagramSource = document.getElementById("diagram-source");
+    const diagramStatus = document.getElementById("diagram-status");
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        const { src, title, source } = tab.dataset;
+        for (const item of tabs) {
+          const selected = item === tab;
+          item.setAttribute("aria-pressed", String(selected));
+        }
+        frame.src = src;
+        frame.title = title;
+        viewerTitle.textContent = title;
+        openDiagram.href = src;
+        diagramSource.href = source;
+        diagramStatus.textContent = `${title} loaded in the embedded Archify viewer.`;
+      });
+    }
+  </script>
+</body>
+</html>

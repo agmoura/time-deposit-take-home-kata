@@ -1,0 +1,5 @@
+*.browser-check.json
+*.delivery.json
+*.finalize-summary.json
+*.finalize.json
+review-*/

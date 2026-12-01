@@ -1,0 +1,433 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Time Deposit - Repository and Application Models",
+    "locale": "en",
+    "output": "java/docs/archify/persistence-classes.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 48,
+    "gapY": 44,
+    "typeW": 180,
+    "typeMaxW": 260
+  },
+  "types": [
+    {
+      "id": "repository_port",
+      "label": "TimeDepositRepository",
+      "kind": "interface",
+      "sublabel": "Application-owned outbound port",
+      "row": 0,
+      "col": 0,
+      "methods": [
+        {
+          "name": "findPage",
+          "parameters": "query, today",
+          "returns": "DepositPage",
+          "visibility": "public",
+          "abstract": true
+        },
+        {
+          "name": "lockDue",
+          "parameters": "asOf, limit",
+          "returns": "List<Deposit>",
+          "visibility": "public",
+          "abstract": true
+        },
+        {
+          "name": "save",
+          "parameters": "deposits",
+          "returns": "void",
+          "visibility": "public",
+          "abstract": true
+        },
+        {
+          "name": "anyDue",
+          "parameters": "asOf",
+          "returns": "boolean",
+          "visibility": "public",
+          "abstract": true
+        }
+      ]
+    },
+    {
+      "id": "jdbc_repository",
+      "label": "JdbcTimeDepositRepository",
+      "kind": "class",
+      "sublabel": "Explicit parameterized SQL",
+      "row": 0,
+      "col": 2,
+      "methods": [
+        {
+          "name": "findPage",
+          "parameters": "query, today",
+          "returns": "DepositPage",
+          "visibility": "public"
+        },
+        {
+          "name": "lockDue",
+          "parameters": "asOf, limit",
+          "returns": "List<Deposit>",
+          "visibility": "public"
+        },
+        {
+          "name": "save",
+          "parameters": "deposits",
+          "returns": "void",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "deposit",
+      "label": "Deposit",
+      "kind": "class",
+      "sublabel": "Domain entity; owns catch-up accrual",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "long",
+          "visibility": "private"
+        },
+        {
+          "name": "planType",
+          "type": "PlanType",
+          "visibility": "private"
+        },
+        {
+          "name": "openedOn",
+          "type": "LocalDate",
+          "visibility": "private"
+        },
+        {
+          "name": "balance",
+          "type": "BigDecimal",
+          "visibility": "private"
+        },
+        {
+          "name": "lastAccrualOn",
+          "type": "LocalDate",
+          "visibility": "private"
+        },
+        {
+          "name": "nextAccrualOn",
+          "type": "LocalDate",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "accrueInterest",
+          "parameters": "asOf, calculator, schedule",
+          "returns": "boolean",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "interest_calculator",
+      "label": "InterestCalculator",
+      "kind": "class",
+      "sublabel": "Monthly interest rule",
+      "row": 1,
+      "col": 0,
+      "methods": [
+        {
+          "name": "nextBalance",
+          "parameters": "planType, balance, days",
+          "returns": "BigDecimal",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "accrual_schedule",
+      "label": "AccrualSchedule",
+      "kind": "class",
+      "sublabel": "Anchored due dates",
+      "row": 1,
+      "col": 2,
+      "methods": [
+        {
+          "name": "nextDueDate",
+          "parameters": "planType, openedOn, lastAccrualOn",
+          "returns": "Optional<LocalDate>",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "deposit_query",
+      "label": "DepositQuery",
+      "kind": "record",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "page",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "size",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "sort",
+          "type": "DepositSort",
+          "visibility": "public"
+        },
+        {
+          "name": "planType",
+          "type": "PlanType?",
+          "visibility": "public"
+        },
+        {
+          "name": "minDays",
+          "type": "Integer?",
+          "visibility": "public"
+        },
+        {
+          "name": "withdrawalLimit",
+          "type": "int",
+          "visibility": "public"
+        }
+      ],
+      "methods": [
+        {
+          "name": "offset",
+          "returns": "long",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "deposit_page",
+      "label": "DepositPage",
+      "kind": "record",
+      "sublabel": "Repository result",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "content",
+          "type": "List<DepositView>",
+          "visibility": "public"
+        },
+        {
+          "name": "hasNext",
+          "type": "boolean",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "deposit_view",
+      "label": "DepositView",
+      "kind": "record",
+      "sublabel": "Application read model",
+      "row": 2,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "long",
+          "visibility": "public"
+        },
+        {
+          "name": "planType",
+          "type": "PlanType",
+          "visibility": "public"
+        },
+        {
+          "name": "balance",
+          "type": "BigDecimal",
+          "visibility": "public"
+        },
+        {
+          "name": "days",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "withdrawals",
+          "type": "List<WithdrawalView>",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "deposit_slice",
+      "label": "DepositSlice",
+      "kind": "record",
+      "sublabel": "Use-case result",
+      "row": 3,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "content",
+          "type": "List<DepositView>",
+          "visibility": "public"
+        },
+        {
+          "name": "page",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "size",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "hasNext",
+          "type": "boolean",
+          "visibility": "public"
+        },
+        {
+          "name": "hasPrevious",
+          "type": "boolean",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "withdrawal_view",
+      "label": "WithdrawalView",
+      "kind": "record",
+      "sublabel": "Latest read-history row",
+      "row": 3,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "long",
+          "visibility": "public"
+        },
+        {
+          "name": "amount",
+          "type": "BigDecimal",
+          "visibility": "public"
+        },
+        {
+          "name": "date",
+          "type": "LocalDate",
+          "visibility": "public"
+        }
+      ]
+    },
+    {
+      "id": "accrual_result",
+      "label": "AccrualResult",
+      "kind": "record",
+      "sublabel": "One POST response model",
+      "row": 3,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "asOf",
+          "type": "LocalDate",
+          "visibility": "public"
+        },
+        {
+          "name": "processed",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "updated",
+          "type": "int",
+          "visibility": "public"
+        },
+        {
+          "name": "hasMore",
+          "type": "boolean",
+          "visibility": "public"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "jdbc-implements-port",
+      "from": "jdbc_repository",
+      "to": "repository_port",
+      "kind": "realization"
+    },
+    {
+      "id": "repository-locks-deposit",
+      "from": "repository_port",
+      "to": "deposit",
+      "kind": "association",
+      "label": "lockDue / save"
+    },
+    {
+      "id": "deposit-interest",
+      "from": "deposit",
+      "to": "interest_calculator",
+      "kind": "dependency",
+      "label": "calculates balance",
+      "labelAt": [316, 546]
+    },
+    {
+      "id": "deposit-schedule",
+      "from": "deposit",
+      "to": "accrual_schedule",
+      "kind": "dependency",
+      "label": "advances dates",
+      "labelAt": [632, 546]
+    },
+    {
+      "id": "page-content",
+      "from": "deposit_page",
+      "to": "deposit_view",
+      "kind": "composition",
+      "label": "content"
+    },
+    {
+      "id": "slice-content",
+      "from": "deposit_slice",
+      "to": "deposit_view",
+      "kind": "composition",
+      "label": "content"
+    },
+    {
+      "id": "view-withdrawals",
+      "from": "deposit_view",
+      "to": "withdrawal_view",
+      "kind": "composition",
+      "label": "latest items"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Read models",
+      "items": [
+        "DepositPage carries content and hasNext from the repository port.",
+        "ListTimeDeposits enriches the result with page, size, and hasPrevious in DepositSlice."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Accrual persistence",
+      "items": [
+        "The repository locks rows as Deposit entities, the domain entity advances its balance and dates, and save persists those same entities.",
+        "DueDeposit and AccruedDeposit snapshots are no longer part of this flow."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Source status",
+      "items": [
+        "This diagram reflects the current working tree. The implementation changes are uncommitted, so source links are not pinned to repository history."
+      ]
+    }
+  ]
+}

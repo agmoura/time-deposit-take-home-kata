@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "POST Interest Accrual - Deposit Catch-up Sequence",
+    "locale": "en",
+    "output": "java/docs/archify/update-balances.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API Caller",
+      "sublabel": "hasMore"
+    },
+    {
+      "id": "controller",
+      "type": "backend",
+      "label": "Controller",
+      "sublabel": "REST adapter"
+    },
+    {
+      "id": "usecase",
+      "type": "backend",
+      "label": "Accrue Use Case",
+      "sublabel": "Accrual"
+    },
+    {
+      "id": "repository",
+      "type": "backend",
+      "label": "JDBC Repository",
+      "sublabel": "DB reads and writes"
+    },
+    {
+      "id": "deposit",
+      "type": "backend",
+      "label": "Deposit",
+      "sublabel": "Domain entity"
+    },
+    {
+      "id": "calculator",
+      "type": "backend",
+      "label": "Calculator",
+      "sublabel": "Interest rule"
+    },
+    {
+      "id": "schedule",
+      "type": "backend",
+      "label": "AccrualSchedule",
+      "sublabel": "Anchored cycle dates"
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "time_deposits"
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 205,
+      "label": "Request and validation"
+    },
+    {
+      "from": 210,
+      "to": 306,
+      "label": "Lock a due batch"
+    },
+    {
+      "from": 320,
+      "to": 520,
+      "label": "Accrue every due cycle"
+    },
+    {
+      "from": 532,
+      "to": 780,
+      "label": "Persist and respond"
+    }
+  ],
+  "messages": [
+    {
+      "id": "accrual-request",
+      "from": "client",
+      "to": "controller",
+      "y": 160,
+      "label": "POST /api/v1/time-deposits/interest-accruals",
+      "variant": "emphasis"
+    },
+    {
+      "id": "accrue-call",
+      "from": "controller",
+      "to": "usecase",
+      "y": 188,
+      "label": "accrue(asOf, limit)"
+    },
+    {
+      "id": "lock-due",
+      "from": "usecase",
+      "to": "repository",
+      "y": 216,
+      "label": "lockDue(asOf, effectiveLimit)"
+    },
+    {
+      "id": "select-due",
+      "from": "repository",
+      "to": "database",
+      "y": 244,
+      "label": "ordered due rows · LIMIT · FOR UPDATE SKIP LOCKED"
+    },
+    {
+      "id": "due-rows",
+      "from": "database",
+      "to": "repository",
+      "y": 272,
+      "label": "locked rows mapped to Deposit",
+      "variant": "return"
+    },
+    {
+      "id": "due-batch",
+      "from": "repository",
+      "to": "usecase",
+      "y": 300,
+      "label": "List<Deposit>",
+      "variant": "return"
+    },
+    {
+      "id": "accrue-deposit",
+      "from": "usecase",
+      "to": "deposit",
+      "y": 328,
+      "label": "accrueInterest(asOf, calculator, schedule)",
+      "note": "For each nextAccrualOn <= asOf, Deposit applies interest at that due date, advances lastAccrualOn, and asks the schedule for the next date."
+    },
+    {
+      "id": "calculate-cycle",
+      "from": "deposit",
+      "to": "calculator",
+      "y": 400,
+      "label": "nextBalance(planType, balance, days)"
+    },
+    {
+      "id": "calculated-cycle",
+      "from": "calculator",
+      "to": "deposit",
+      "y": 428,
+      "label": "new balance",
+      "variant": "return"
+    },
+    {
+      "id": "compute-next-date",
+      "from": "deposit",
+      "to": "schedule",
+      "y": 456,
+      "label": "nextDueDate(planType, openedOn, lastAccrualOn)"
+    },
+    {
+      "id": "next-date",
+      "from": "schedule",
+      "to": "deposit",
+      "y": 484,
+      "label": "next date or empty",
+      "variant": "return"
+    },
+    {
+      "id": "accrued-deposit",
+      "from": "deposit",
+      "to": "usecase",
+      "y": 512,
+      "label": "balance changed?",
+      "variant": "return"
+    },
+    {
+      "id": "save-deposits",
+      "from": "usecase",
+      "to": "repository",
+      "y": 540,
+      "label": "save(deposits)"
+    },
+    {
+      "id": "update-batch",
+      "from": "repository",
+      "to": "database",
+      "y": 568,
+      "label": "UPDATE balance and accrual dates"
+    },
+    {
+      "id": "write-complete",
+      "from": "database",
+      "to": "repository",
+      "y": 596,
+      "label": "batch update complete",
+      "variant": "return"
+    },
+    {
+      "id": "check-more",
+      "from": "usecase",
+      "to": "repository",
+      "y": 624,
+      "label": "anyDue(asOf)"
+    },
+    {
+      "id": "exists-query",
+      "from": "repository",
+      "to": "database",
+      "y": 652,
+      "label": "SELECT EXISTS for due rows"
+    },
+    {
+      "id": "exists-result",
+      "from": "database",
+      "to": "repository",
+      "y": 680,
+      "label": "whether rows remain due",
+      "variant": "return"
+    },
+    {
+      "id": "more-result",
+      "from": "repository",
+      "to": "usecase",
+      "y": 708,
+      "label": "hasMore",
+      "variant": "return"
+    },
+    {
+      "id": "accrual-result",
+      "from": "usecase",
+      "to": "controller",
+      "y": 736,
+      "label": "AccrualResult(asOf, processed, updated, hasMore)",
+      "variant": "return"
+    },
+    {
+      "id": "http-response",
+      "from": "controller",
+      "to": "client",
+      "y": 764,
+      "label": "200 AccrualResultDto",
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Batch and transaction",
+      "items": [
+        "The use case locks a bounded batch in one transaction; the repository uses SKIP LOCKED for concurrent callers.",
+        "Deposit catches up all cycles due on or before asOf in a single visit; callers repeat the POST while hasMore is true.",
+        "The domain entity is updated in memory and the repository persists its balance and schedule."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Source status",
+      "items": [
+        "This diagram reflects the current working tree. The implementation changes are uncommitted, so source links are not pinned to repository history."
+      ]
+    }
+  ]
+}

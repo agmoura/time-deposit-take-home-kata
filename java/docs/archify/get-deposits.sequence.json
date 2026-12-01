@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "GET Time Deposits - Current Sequence",
+    "locale": "en",
+    "output": "java/docs/archify/get-deposits.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:agmoura/time-deposit-take-home-kata.git",
+      "link_mode": "local-only",
+      "revision": "6803ffef6cafdfea27d42ba36c118922e60a7120"
+    }
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API Client",
+      "sublabel": "GET /api/v1/time-deposits",
+      "sources": [
+        {
+          "path": "java/src/main/resources/static/openapi.yaml",
+          "line": 8,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "type": "backend",
+      "label": "TimeDepositController",
+      "sublabel": "Generated API implementation",
+      "sources": [
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/adapter/web/TimeDepositController.java",
+          "line": 23,
+          "end_line": 43
+        },
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/adapter/web/ApiExceptionHandler.java",
+          "line": 12,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "usecase",
+      "type": "backend",
+      "label": "ListTimeDeposits",
+      "sublabel": "Application use case",
+      "sources": [
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/application/ListTimeDeposits.java",
+          "line": 8,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "repository",
+      "type": "backend",
+      "label": "JdbcTimeDepositRepository",
+      "sublabel": "Implements TimeDepositRepository",
+      "sources": [
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/application/TimeDepositRepository.java",
+          "line": 7,
+          "end_line": 18
+        },
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/adapter/persistence/JdbcTimeDepositRepository.java",
+          "line": 32,
+          "end_line": 112
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Deposit and withdrawal tables",
+      "sources": [
+        {
+          "path": "java/src/main/resources/db/migration/V1__create_time_deposits.sql",
+          "line": 2,
+          "end_line": 19
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 145,
+      "to": 205,
+      "label": "Request and validation"
+    },
+    {
+      "from": 220,
+      "to": 365,
+      "label": "Bounded deposit and withdrawal reads"
+    },
+    {
+      "from": 380,
+      "to": 475,
+      "label": "Application response"
+    }
+  ],
+  "messages": [
+    {
+      "id": "get-request",
+      "from": "client",
+      "to": "controller",
+      "y": 160,
+      "label": "GET page, size, sort, filters",
+      "variant": "emphasis"
+    },
+    {
+      "id": "list-call",
+      "from": "controller",
+      "to": "usecase",
+      "y": 192,
+      "label": "list(query)"
+    },
+    {
+      "id": "find-page",
+      "from": "usecase",
+      "to": "repository",
+      "y": 224,
+      "label": "findPage(query, businessDate)"
+    },
+    {
+      "id": "select-page",
+      "from": "repository",
+      "to": "database",
+      "y": 256,
+      "label": "SELECT with allow-listed sort, filters, LIMIT size + 1 and OFFSET"
+    },
+    {
+      "id": "page-rows",
+      "from": "database",
+      "to": "repository",
+      "y": 288,
+      "label": "ordered rows; no COUNT query",
+      "variant": "return"
+    },
+    {
+      "id": "select-withdrawals",
+      "from": "repository",
+      "to": "database",
+      "y": 320,
+      "label": "latest withdrawals for page IDs, up to withdrawalLimit"
+    },
+    {
+      "id": "withdrawal-rows",
+      "from": "database",
+      "to": "repository",
+      "y": 352,
+      "label": "ordered withdrawal rows",
+      "variant": "return"
+    },
+    {
+      "id": "page-result",
+      "from": "repository",
+      "to": "usecase",
+      "y": 384,
+      "label": "DepositPage(content, hasNext)",
+      "variant": "return"
+    },
+    {
+      "id": "slice-result",
+      "from": "usecase",
+      "to": "controller",
+      "y": 416,
+      "label": "DepositSlice(page, size, hasPrevious)",
+      "variant": "return"
+    },
+    {
+      "id": "get-response",
+      "from": "controller",
+      "to": "client",
+      "y": 448,
+      "label": "200 DepositSliceDto",
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Pagination and projection",
+      "items": [
+        "DepositQuery validates page, size, and page * size <= 10000; InvalidRequestException maps invalid bounds to HTTP 400.",
+        "The query fetches size + 1 rows to derive hasNext and does not issue a total-count query.",
+        "DepositPage is the repository result; ListTimeDeposits adds page, size and hasPrevious to create DepositSlice.",
+        "The withdrawal query is skipped when withdrawalLimit is zero; otherwise only the latest requested rows per deposit are returned."
+      ]
+    }
+  ]
+}

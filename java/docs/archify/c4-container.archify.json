@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Time Deposit API - Current Implementation",
+    "locale": "en",
+    "output": "java/docs/archify/c4-container.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:agmoura/time-deposit-take-home-kata.git",
+      "link_mode": "local-only",
+      "revision": "6803ffef6cafdfea27d42ba36c118922e60a7120"
+    }
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API Client",
+      "sublabel": "Calls the two documented routes",
+      "pos": [40, 40],
+      "size": [170, 72],
+      "sources": [
+        {
+          "path": "java/src/main/resources/static/openapi.yaml",
+          "line": 8,
+          "end_line": 14
+        },
+        {
+          "path": "java/src/main/resources/static/openapi.yaml",
+          "line": 81,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Spring Boot API",
+      "sublabel": "Java 17 · generated OpenAPI interface",
+      "tag": "GET deposits · POST accrual",
+      "pos": [460, 40],
+      "size": [220, 90],
+      "sources": [
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/TimeDepositApplication.java",
+          "line": 7,
+          "end_line": 11
+        },
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/adapter/web/TimeDepositController.java",
+          "line": 23,
+          "end_line": 53
+        },
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/config/ApplicationConfiguration.java",
+          "line": 17,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Deposits and withdrawal history",
+      "pos": [940, 40],
+      "size": [190, 72],
+      "sources": [
+        {
+          "path": "java/src/main/resources/db/migration/V1__create_time_deposits.sql",
+          "line": 2,
+          "end_line": 19
+        },
+        {
+          "path": "java/src/main/java/org/ikigaidigital/timedeposit/adapter/persistence/JdbcTimeDepositRepository.java",
+          "line": 32,
+          "end_line": 49
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-api",
+      "from": "client",
+      "to": "api",
+      "label": "HTTP GET slice / POST accrual",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-database",
+      "from": "api",
+      "to": "database",
+      "label": "Spring JDBC · explicit SQL"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Implemented API scope",
+      "items": [
+        "The OpenAPI contract and controller expose two business routes: deposit listing and due-interest accrual.",
+        "Withdrawal rows are read as part of deposit listing; no withdrawal-write or withdrawal-event route is defined."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Persistence",
+      "items": [
+        "The repository uses explicit JDBC queries against PostgreSQL tables created by the Flyway migration."
+      ]
+    }
+  ]
+}

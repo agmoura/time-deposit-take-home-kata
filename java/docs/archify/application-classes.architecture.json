@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Application and Domain - Hexagonal Architecture",
+    "locale": "en",
+    "output": "java/docs/archify/application-classes.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "web_adapter",
+      "type": "backend",
+      "label": "TimeDepositController",
+      "sublabel": "Spring REST adapter",
+      "tag": "inbound adapter",
+      "pos": [40, 320],
+      "size": [185, 82]
+    },
+    {
+      "id": "list_usecase",
+      "type": "backend",
+      "label": "ListTimeDeposits",
+      "sublabel": "Application use case",
+      "tag": "inbound use case",
+      "pos": [330, 420],
+      "size": [170, 74]
+    },
+    {
+      "id": "accrue_usecase",
+      "type": "backend",
+      "label": "AccrueDueInterest",
+      "sublabel": "Application use case",
+      "tag": "inbound use case",
+      "pos": [330, 230],
+      "size": [170, 82]
+    },
+    {
+      "id": "deposit",
+      "type": "backend",
+      "label": "Deposit",
+      "sublabel": "Entity owns multi-cycle accrual",
+      "tag": "domain model",
+      "pos": [590, 95],
+      "size": [180, 82]
+    },
+    {
+      "id": "domain_rules",
+      "type": "backend",
+      "label": "Interest and Schedule Rules",
+      "sublabel": "Calculator, cycle dates, plan policies",
+      "tag": "domain services",
+      "pos": [850, 90],
+      "size": [210, 92]
+    },
+    {
+      "id": "repository_port",
+      "type": "backend",
+      "label": "«interface» TimeDepositRepository",
+      "sublabel": "findPage · lockDue · save · anyDue",
+      "tag": "outbound port",
+      "pos": [900, 330],
+      "size": [220, 130]
+    },
+    {
+      "id": "jdbc_adapter",
+      "type": "backend",
+      "label": "JdbcTimeDepositRepository",
+      "sublabel": "Parameterized JDBC persistence",
+      "tag": "outbound adapter",
+      "pos": [1220, 365],
+      "size": [210, 86]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Deposit and withdrawal tables",
+      "pos": [1505, 367],
+      "size": [145, 80]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Core (Domain & Use Cases)",
+      "wraps": [
+        "list_usecase",
+        "accrue_usecase",
+        "deposit",
+        "domain_rules",
+        "repository_port"
+      ],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "id": "controller-to-list",
+      "from": "web_adapter",
+      "to": "list_usecase",
+      "label": "GET"
+    },
+    {
+      "id": "controller-to-accrue",
+      "from": "web_adapter",
+      "to": "accrue_usecase",
+      "label": "POST"
+    },
+    {
+      "id": "accrue-to-deposit",
+      "from": "accrue_usecase",
+      "to": "deposit",
+      "label": "accrue"
+    },
+    {
+      "id": "deposit-to-rules",
+      "from": "deposit",
+      "to": "domain_rules",
+      "label": "uses rules"
+    },
+    {
+      "id": "list-to-repository",
+      "from": "list_usecase",
+      "to": "repository_port",
+      "label": "findPage"
+    },
+    {
+      "id": "accrue-to-repository",
+      "from": "accrue_usecase",
+      "to": "repository_port",
+      "label": "lock / save"
+    },
+    {
+      "id": "jdbc-implements-port",
+      "from": "jdbc_adapter",
+      "to": "repository_port",
+      "label": "implements"
+    },
+    {
+      "id": "jdbc-to-postgres",
+      "from": "jdbc_adapter",
+      "to": "postgres",
+      "label": "SQL"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ports and dependency direction",
+      "items": [
+        "TimeDepositRepository is the application-owned outbound Java interface; the JDBC adapter depends on and implements it from outside the Core.",
+        "The use cases call the repository port. No dependency from the Core points to JdbcTimeDepositRepository or PostgreSQL.",
+        "There is no separate inbound-port interface: TimeDepositController calls the concrete use-case classes directly. The generated HTTP API contract stays on the adapter side."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Current Core boundary",
+      "items": [
+        "Deposit now owns catch-up accrual across every due cycle and uses the interest calculator and schedule rules.",
+        "The domain is plain Java. Application use cases still use Spring @Transactional, so the boundary separates adapters and persistence but is not entirely framework-free."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Source status",
+      "items": [
+        "This diagram reflects the current working tree. The implementation changes are uncommitted, so source links are not pinned to repository history."
+      ]
+    }
+  ]
+}
